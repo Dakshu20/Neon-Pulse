@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Neon Pulse</title>
+<meta name="claude:search" content="Neon Pulse is a fast arcade survival game. You steer a glowing orb, collect gems, dodge chasing red hunters and fire a shockwave pulse to blast them. Looks like a neon Geometry Wars style game. Works with mouse, touch or arrow keys.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0b0b1a;--fg:#eaf6ff;--accent:#22e3ff;--pink:#ff3d81;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0b1a;--fg:#eaf6ff}}
+:root[data-theme="dark"]{--bg:#0b0b1a;--fg:#eaf6ff}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:none;user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;justify-content:space-between;padding:12px 16px;font-weight:700;font-size:18px;pointer-events:none;text-shadow:0 0 8px var(--accent)}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(11,11,26,.82);padding:24px}
+h1{font-size:clamp(36px,10vw,64px);margin:0 0 8px;color:var(--accent);text-shadow:0 0 18px var(--accent)}
+p{max-width:340px;line-height:1.5;margin:6px 0;opacity:.9}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;cursor:pointer;color:#0b0b1a;background:var(--accent);padding:14px 34px;font-size:20px;margin-top:18px;box-shadow:0 0 20px var(--accent)}
+#pulseBtn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:86px;height:86px;padding:0;font-size:15px;background:var(--pink);box-shadow:0 0 20px var(--pink);display:none}
+#pulseBtn[disabled]{opacity:.35}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" style="display:none"><span id="sc">Score 0</span><span id="lv">❤❤❤</span><span id="bs">Best 0</span></div>
+<button id="pulseBtn">PULSE</button>
+<div id="menu">
+<h1>NEON PULSE</h1>
+<p id="msg">Orb ko chalao (mouse / ungli / arrow keys). Gems ✦ ikatthe karo, laal hunters se bacho.</p>
+<p>PULSE (Space ya button) se aas-paas ke hunters ko udaa do!</p>
+<button id="go">Shuru karo</button>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const $=id=>document.getElementById(id);
+let best=0;try{best=+localStorage.getItem('np_best')||0}catch(e){}
+$('bs').textContent='Best '+best;
+let st='menu',p,enemies,gems,parts,pulse,score,lives,t,spawnT,gemT,cool,shake,tgt={x:W/2,y:H/2},keys={};
+function reset(){p={x:W/2,y:H/2,vx:0,vy:0,r:12,inv:0};tgt={x:W/2,y:H/2};enemies=[];gems=[];parts=[];pulse=null;score=0;lives=3;t=0;spawnT=0;gemT=0;cool=0;shake=0}
+function burst(x,y,col,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=40+Math.random()*180;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.6+Math.random()*.4,col})}}
+function spawnEnemy(){const e=Math.floor(Math.random()*4);let x,y;if(e==0){x=Math.random()*W;y=-20}else if(e==1){x=W+20;y=Math.random()*H}else if(e==2){x=Math.random()*W;y=H+20}else{x=-20;y=Math.random()*H}
+enemies.push({x,y,vx:0,vy:0,r:11+Math.random()*5,sp:70+Math.min(t*2.2,110)+Math.random()*30})}
+function spawnGem(){gems.push({x:40+Math.random()*(W-80),y:90+Math.random()*(H-160),life:8,ph:Math.random()*6})}
+function doPulse(){if(st!=='play'||cool>0)return;cool=3;pulse={x:p.x,y:p.y,r:0};shake=6}
+function start(){reset();st='play';$('menu').style.display='none';$('hud').style.display='flex';$('pulseBtn').style.display='block'}
+$('go').onclick=start;
+$('pulseBtn').addEventListener('pointerdown',e=>{e.stopPropagation();doPulse()});
+addEventListener('pointermove',e=>{tgt.x=e.clientX;tgt.y=e.clientY});
+addEventListener('pointerdown',e=>{tgt.x=e.clientX;tgt.y=e.clientY});
+addEventListener('keydown',e=>{keys[e.key]=1;if(e.key===' '){e.preventDefault();doPulse()}});
+addEventListener('keyup',e=>{keys[e.key]=0});
+function end(){st='over';if(score>best){best=score;try{localStorage.setItem('np_best',best)}catch(e){}}
+$('bs').textContent='Best '+best;$('msg').textContent='Game over! Score: '+score+(score>=best?' – naya record! 🏆':'')+'. Phir se try karo.';$('go').textContent='Dobara khelo';$('menu').style.display='flex';$('pulseBtn').style.display='none'}
+function update(dt){
+t+=dt;cool=Math.max(0,cool-dt);shake=Math.max(0,shake-dt*20);p.inv=Math.max(0,p.inv-dt);
+let kx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),ky=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+if(kx||ky){tgt.x=p.x+kx*120;tgt.y=p.y+ky*120}
+p.vx+=(tgt.x-p.x)*9*dt;p.vy+=(tgt.y-p.y)*9*dt;p.vx*=.82;p.vy*=.82;
+p.x=Math.max(p.r,Math.min(W-p.r,p.x+p.vx*dt*6));p.y=Math.max(p.r,Math.min(H-p.r,p.y+p.vy*dt*6));
+spawnT-=dt;if(spawnT<=0){spawnEnemy();spawnT=Math.max(.45,1.6-t*.025)}
+gemT-=dt;if(gemT<=0&&gems.length<4){spawnGem();gemT=1.6}
+for(const e of enemies){const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;e.vx+=(dx/d*e.sp-e.vx)*2*dt;e.vy+=(dy/d*e.sp-e.vy)*2*dt;e.x+=e.vx*dt;e.y+=e.vy*dt;
+if(p.inv<=0&&d<e.r+p.r-2){e.dead=1;lives--;p.inv=1.6;shake=12;burst(p.x,p.y,'#ff3d81',24);if(lives<=0){burst(p.x,p.y,'#22e3ff',50);end()}}}
+if(pulse){pulse.r+=dt*520;for(const e of enemies){if(!e.dead&&Math.hypot(e.x-pulse.x,e.y-pulse.y)<pulse.r){e.dead=1;score+=5;burst(e.x,e.y,'#ff3d81',14)}}if(pulse.r>Math.max(W,H)*.45)pulse=null}
+enemies=enemies.filter(e=>!e.dead);
+for(const g of gems){g.life-=dt;if(Math.hypot(g.x-p.x,g.y-p.y)<p.r+14){g.got=1;score+=10;cool=Math.max(0,cool-.7);burst(g.x,g.y,'#ffe45c',12)}}
+gems=gems.filter(g=>!g.got&&g.life>0);
+for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt}parts=parts.filter(q=>q.l>0);
+}
+function draw(){
+ctx.fillStyle='#0b0b1a';ctx.fillRect(0,0,W,H);
+ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ctx.strokeStyle='rgba(34,227,255,.07)';ctx.lineWidth=1;
+for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+if(st==='play'||st==='over'){
+ctx.shadowBlur=16;
+for(const g of gems){ctx.shadowColor=ctx.fillStyle='#ffe45c';ctx.save();ctx.translate(g.x,g.y);ctx.rotate(t*2+g.ph);ctx.globalAlpha=g.life<2?.4+.4*Math.sin(t*20):1;ctx.beginPath();for(let i=0;i<8;i++){const r=i%2?5:13,a=i*Math.PI/4;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.restore()}
+for(const e of enemies){ctx.shadowColor=ctx.fillStyle='#ff3d81';ctx.save();ctx.translate(e.x,e.y);ctx.rotate(Math.atan2(e.vy,e.vx));ctx.beginPath();ctx.moveTo(e.r+4,0);ctx.lineTo(-e.r,e.r);ctx.lineTo(-e.r*.5,0);ctx.lineTo(-e.r,-e.r);ctx.closePath();ctx.fill();ctx.restore()}
+if(pulse){ctx.shadowColor=ctx.strokeStyle='#22e3ff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(pulse.x,pulse.y,pulse.r,0,6.28);ctx.stroke()}
+for(const q of parts){ctx.globalAlpha=Math.max(0,q.l);ctx.fillStyle=q.col;ctx.fillRect(q.x,q.y,3,3)}ctx.globalAlpha=1;
+if(st==='play'&&(p.inv<=0||Math.floor(t*14)%2)){ctx.shadowColor=ctx.fillStyle='#22e3ff';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.28);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y,p.r*.4,0,6.28);ctx.fill()}
+ctx.shadowBlur=0;
+}
+ctx.restore();
+if(st==='play'){$('sc').textContent='Score '+score;$('lv').textContent='❤'.repeat(Math.max(0,lives));const b=$('pulseBtn');b.disabled=cool>0;b.textContent=cool>0?cool.toFixed(1):'PULSE'}
+}
+let last=performance.now();
+function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;if(st==='play')update(dt);else if(st==='over'){t+=dt;for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt}parts=parts.filter(q=>q.l>0)}draw();requestAnimationFrame(loop)}
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
